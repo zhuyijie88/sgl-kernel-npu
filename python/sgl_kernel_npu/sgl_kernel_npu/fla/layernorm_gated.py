@@ -20,20 +20,21 @@ def rms_norm(
     eps=1e-6,
     group_size=None,
     norm_before_gate=True,
-    upcast=True,
+    upcast=False,
 ):
     dtype = x.dtype
-    N = x.shape[-1]
-    weight = weight.float()
-    bias = bias.float() if bias is not None else None
     mean = None
     if upcast:
         x = x.float()
-        z = z.float() if z is not None else z
+    if z is not None and z.dtype != x.dtype:
+        z = z.to(x.dtype)
     if z is not None and not norm_before_gate:
         x = x * F.silu(z)
-    if group_size is None:
+    if weight.dtype != x.dtype:
         weight = weight.to(x.dtype)
+    if bias is not None and bias.dtype != x.dtype:
+        bias = bias.to(x.dtype)
+    if group_size is None:
         out, inv_rms = torch_npu.npu_rms_norm(x, weight, eps)
         if bias is not None:
             out = out + bias
@@ -156,7 +157,7 @@ def layer_norm_fwd_npu(
         eps=eps,
         group_size=None if group_size == N else group_size,
         norm_before_gate=norm_before_gate,
-        upcast=True,
+        upcast=False,
     )
     if out is not None:
         out.copy_(out_native)
